@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proto Plateau & Pions (10x10)</title>
+    <style>
+        body {
+            font-family: sans-serif;
+            padding: 20px;
+        }
+
+        .tuile {
+            width: 55vw;
+            height: 55vw;
+            max-width: 650px;
+            max-height: 650px;
+            border: solid 2px black;
+            display: grid;
+            grid-template: repeat(10, 1fr) / repeat(10, 1fr);
+        }
+
+        .case {
+            border: solid 1px black;
+            padding: 2px;
+            display: grid;
+            grid-template: repeat(2, 1fr) / repeat(2, 1fr);
+            gap: 2px;
+            place-items: center;
+            transition: background-color 0.15s;
+            box-sizing: border-box;
+        }
+
+        .case.case-grise {
+            background-color: #94a3b8;
+        }
+
+        .case.drag-over {
+            background-color: #e2e8f0;
+        }
+
+        .pion {
+            width: 18px;
+            height: 18px;
+            background-color: yellow;
+            border: 1.5px solid #222;
+            border-radius: 3px;
+            cursor: grab;
+        }
+
+        .pion:active {
+            cursor: grabbing;
+        }
+
+        /* Pions verrouillés sur leur case */
+        .pion.fixe {
+            cursor: not-allowed;
+            border-style: dashed;
+            opacity: 0.85;
+        }
+
+        .pion.fixe:active {
+            cursor: not-allowed;
+        }
+
+        .appli {
+            width: 230px;
+            height: 410px;
+            border: solid 2px black;
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 16px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            background-color: #fff;
+        }
+
+        .appli-texte {
+            font-size: 0.95rem;
+            line-height: 1.4;
+            overflow-y: auto;
+        }
+
+        .appli-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .btn-appli {
+            padding: 8px 12px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            border: 2px solid #222;
+            border-radius: 6px;
+            background-color: #e2e8f0;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .btn-appli:hover {
+            background-color: #cbd5e1;
+        }
+
+        .btn-appli.next {
+            background-color: #bae6fd;
+        }
+
+        .btn-appli.next:hover {
+            background-color: #7dd3fc;
+        }
+
+        .btn-appli.explorer {
+            background-color: #bbf7d0;
+        }
+
+        .btn-appli.explorer:hover {
+            background-color: #86efac;
+        }
+
+        /* Vue finale : Marchand + 2 Ennemis */
+        .entites-liste {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .entite-carte {
+            border: 2px solid #222;
+            border-radius: 8px;
+            padding: 10px 12px;
+            background-color: #f8fafc;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+        }
+
+        .entite-carte:hover {
+            background-color: #e2e8f0;
+        }
+
+        .entite-carte.deja-parle {
+            background-color: #f1f5f9;
+            color: #475569;
+        }
+
+        .entite-carte.mort {
+            background-color: #fee2e2;
+            border-color: #991b1b;
+            color: #7f1d1d;
+            text-decoration: line-through;
+            opacity: 0.75;
+        }
+
+        .badge-mort {
+            font-size: 0.75rem;
+            text-decoration: none;
+            background-color: #dc2626;
+            color: #fff;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .panel-interaction {
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px dashed #94a3b8;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .couleurs-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .btn-couleur {
+            padding: 7px 8px;
+            border: 2px solid #222;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        .btn-couleur.jaune {
+            background-color: yellow;
+            color: #111;
+        }
+
+        .btn-couleur.violet {
+            background-color: violet;
+            color: #111;
+        }
+
+        .btn-couleur.orange {
+            background-color: orange;
+            color: #111;
+        }
+
+        .btn-couleur.bleu {
+            background-color: royalblue;
+            color: #fff;
+        }
+
+        .gain-or {
+            padding: 12px;
+            border: 2px solid #ca8a04;
+            border-radius: 8px;
+            background-color: #fef9c3;
+            font-weight: bold;
+            text-align: center;
+        }
+
+        .zone-bas {
+            display: flex;
+            gap: 20px;
+            align-items: flex-start;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .zone-de {
+            width: 200px;
+            border: solid 2px black;
+            padding: 16px;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .de-resultat {
+            width: 72px;
+            height: 72px;
+            border: 2px solid #222;
+            border-radius: 10px;
+            display: grid;
+            place-items: center;
+            font-size: 2rem;
+            font-weight: bold;
+            background-color: #f8fafc;
+        }
+
+        .btn-de {
+            padding: 10px 14px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            border: 2px solid #222;
+            border-radius: 6px;
+            background-color: #fde047;
+            cursor: pointer;
+        }
+
+        .btn-de:hover:not(:disabled) {
+            background-color: #facc15;
+        }
+
+        .btn-de:disabled {
+            opacity: 0.6;
+            cursor: wait;
+        }
+
+        /* Carte Joueur (stats non modifiables) */
+        .carte_joueur {
+            width: 260px;
+            border: solid 2px black;
+            border-radius: 8px;
+            padding: 14px;
+            box-sizing: border-box;
+            background-color: #fff;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .carte-joueur-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #222;
+            padding-bottom: 8px;
+        }
+
+        .carte-joueur-titre {
+            font-weight: bold;
+            font-size: 1rem;
+        }
+
+        .pastilles-joueurs {
+            display: flex;
+            gap: 6px;
+        }
+
+        .pastille-joueur {
+            width: 18px;
+            height: 18px;
+            border-radius: 4px;
+            border: 2px solid #222;
+            cursor: pointer;
+            opacity: 0.45;
+        }
+
+        .pastille-joueur.actif {
+            opacity: 1;
+            transform: scale(1.15);
+        }
+
+        .stats-liste {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .stat-ligne {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #f8fafc;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 0.9rem;
+            font-weight: bold;
+        }
+
+        .stat-valeur {
+            min-width: 18px;
+            text-align: center;
+            font-size: 1rem;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Tuile 10x10 (100 cases générées ci-dessous) -->
+    <div class="tuile" id="plateau"></div>
+
+    <!-- Appli narrative + scène finale (marchand + 2 ennemis) -->
+    <div class="appli">
+        <div class="appli-texte" id="appli-texte"></div>
+        <div class="appli-actions" id="appli-actions"></div>
+    </div>
+
+    <div class="zone-bas">
+        <div class="zone-de">
+            <div class="de-resultat" id="de-resultat">-</div>
+            <button type="button" class="btn-de" id="btn-rouler-de">Rouler le dé</button>
+        </div>
+
+        <div class="carte_joueur" id="carte-joueur"></div>
+    </div>
+
+    <script>
+        // Génération de la grille 10x10 (100 cases)
+        const plateauEl = document.getElementById('plateau');
+        const totalCases = 100;
+        const casesPionsRouges = [9, 83];
+        const caseFouilleIndex = 55;
+        const caseGriseIndex = totalCases - 2; // Avant-dernière case en bas à droite (index 98)
+
+        for (let i = 0; i < totalCases; i++) {
+            const caseEl = document.createElement('div');
+            caseEl.className = 'case';
+
+            if (i === caseGriseIndex) {
+                caseEl.classList.add('case-grise');
+            }
+
+            if (i === caseFouilleIndex) {
+                caseEl.style.backgroundImage = "url('img/fouille_bg.png')";
+                caseEl.style.backgroundSize = "cover";
+                caseEl.style.backgroundPosition = "center";
+                caseEl.style.backgroundRepeat = "no-repeat";
+            }
+
+            if (i === 0) {
+                const couleursDepart = ["yellow", "violet", "orange", "royalblue"];
+                couleursDepart.forEach(couleur => {
+                    const pion = document.createElement('div');
+                    pion.className = 'pion';
+                    pion.draggable = true;
+                    pion.style.backgroundColor = couleur;
+                    caseEl.appendChild(pion);
+                });
+            }
+
+            if (casesPionsRouges.includes(i)) {
+                const pionRouge = document.createElement('div');
+                pionRouge.className = 'pion';
+                pionRouge.draggable = true;
+                pionRouge.style.backgroundColor = 'red';
+                caseEl.appendChild(pionRouge);
+            }
+
+            plateauEl.appendChild(caseEl);
+        }
+
+        let pionEnCours = null;
+
+        document.querySelectorAll('.pion:not(.fixe)').forEach(pion => {
+            pion.addEventListener('dragstart', () => {
+                pionEnCours = pion;
+                setTimeout(() => pion.style.opacity = '0.4', 0);
+            });
+
+            pion.addEventListener('dragend', () => {
+                pion.style.opacity = '1';
+                pionEnCours = null;
+            });
+        });
+
+        document.querySelectorAll('.pion.fixe').forEach(pion => {
+            pion.addEventListener('dragstart', (e) => e.preventDefault());
+        });
+
+        document.querySelectorAll('.case').forEach(zone => {
+            zone.addEventListener('dragover', (e) => {
+                if (zone.children.length < 4) {
+                    e.preventDefault();
+                    zone.classList.add('drag-over');
+                }
+            });
+
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('drag-over');
+            });
+
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('drag-over');
+
+                if (!pionEnCours || zone.children.length >= 4) return;
+
+                zone.appendChild(pionEnCours);
+            });
+        });
+
+        // Logique du dé (1 à 6)
+        const btnRoulerDe = document.getElementById('btn-rouler-de');
+        const deResultat = document.getElementById('de-resultat');
+
+        function tirerFaceDe() {
+            return Math.floor(Math.random() * 6) + 1;
+        }
+
+        btnRoulerDe.addEventListener('click', () => {
+            btnRoulerDe.disabled = true;
+            let coups = 0;
+
+            const animation = setInterval(() => {
+                deResultat.textContent = tirerFaceDe();
+                coups++;
+
+                if (coups >= 8) {
+                    clearInterval(animation);
+                    deResultat.textContent = tirerFaceDe();
+                    btnRoulerDe.disabled = false;
+                }
+            }, 60);
+        });
+
+        // Logique de la Carte Joueur (Vitesse, Force, Défense, Savoir — lecture seule)
+        const carteJoueurEl = document.getElementById('carte-joueur');
+        const fichesJoueurs = [
+            { id: "jaune", nom: "Joueur Jaune", couleur: "yellow", stats: { vitesse: 3, force: 2, defense: 2, savoir: 3 } },
+            { id: "violet", nom: "Joueur Violet", couleur: "violet", stats: { vitesse: 2, force: 1, defense: 2, savoir: 5 } },
+            { id: "orange", nom: "Joueur Orange", couleur: "orange", stats: { vitesse: 2, force: 4, defense: 3, savoir: 1 } },
+            { id: "bleu", nom: "Joueur Bleu", couleur: "royalblue", stats: { vitesse: 4, force: 2, defense: 3, savoir: 1 } }
+        ];
+        const libellesStats = [
+            { cle: "vitesse", label: "Vitesse" },
+            { cle: "force", label: "Force" },
+            { cle: "defense", label: "Défense" },
+            { cle: "savoir", label: "Savoir" }
+        ];
+        let joueurActifIndex = 0;
+
+        function afficherCarteJoueur() {
+            const joueur = fichesJoueurs[joueurActifIndex];
+            carteJoueurEl.innerHTML = "";
+
+            const header = document.createElement('div');
+            header.className = "carte-joueur-header";
+
+            const titre = document.createElement('div');
+            titre.className = "carte-joueur-titre";
+            titre.textContent = joueur.nom;
+            header.appendChild(titre);
+
+            const pastilles = document.createElement('div');
+            pastilles.className = "pastilles-joueurs";
+            fichesJoueurs.forEach((f, idx) => {
+                const p = document.createElement('button');
+                p.type = "button";
+                p.className = "pastille-joueur" + (idx === joueurActifIndex ? " actif" : "");
+                p.style.backgroundColor = f.couleur;
+                p.title = f.nom;
+                p.addEventListener('click', () => {
+                    joueurActifIndex = idx;
+                    afficherCarteJoueur();
+                });
+                pastilles.appendChild(p);
+            });
+            header.appendChild(pastilles);
+            carteJoueurEl.appendChild(header);
+
+            const listeStats = document.createElement('div');
+            listeStats.className = "stats-liste";
+
+            libellesStats.forEach(({ cle, label }) => {
+                const ligne = document.createElement('div');
+                ligne.className = "stat-ligne";
+
+                const nomStat = document.createElement('span');
+                nomStat.textContent = label;
+
+                const val = document.createElement('span');
+                val.className = "stat-valeur";
+                val.textContent = joueur.stats[cle];
+
+                ligne.append(nomStat, val);
+                listeStats.appendChild(ligne);
+            });
+
+            carteJoueurEl.appendChild(listeStats);
+        }
+
+        afficherCarteJoueur();
+
+        // Logique de l'appli
+        const appliTexte = document.getElementById('appli-texte');
+        const appliActions = document.getElementById('appli-actions');
+
+        let marchandDejaParle = false;
+
+        const joueursCouleurs = [
+            { label: "Jaune", classe: "jaune" },
+            { label: "Violet", classe: "violet" },
+            { label: "Orange", classe: "orange" },
+            { label: "Bleu royal", classe: "bleu" }
+        ];
+
+        const ennemisEtat = [
+            { id: "ennemi-1", nom: "Ennemi 1", mort: false },
+            { id: "ennemi-2", nom: "Ennemi 2", mort: false }
+        ];
+
+        const scenario = {
+            debut: {
+                texte: "Vous arrivez dans une clairière un peu trop silencieuse.",
+                choix: [
+                    { label: "Vous explorez la clairière, pas besoin d'être parano.", cible: "etape2" },
+                    { label: "On n'est jamais trop prudent, vous préférez essayer d'être discret.", cible: "etape2" }
+                ]
+            },
+            etape2: {
+                texte: "Mince, des ennemis surgissent de derrière les arbres !",
+                next: "scene_finale"
+            }
+        };
+
+        function afficherEtape(idEtape) {
+            if (idEtape === "scene_finale") {
+                afficherSceneFinale();
+                return;
+            }
+
+            const etape = scenario[idEtape];
+            appliTexte.textContent = etape.texte;
+            appliActions.innerHTML = "";
+
+            if (etape.choix) {
+                etape.choix.forEach(c => {
+                    const btn = document.createElement('button');
+                    btn.type = "button";
+                    btn.className = "btn-appli";
+                    btn.textContent = c.label;
+                    btn.addEventListener('click', () => afficherEtape(c.cible));
+                    appliActions.appendChild(btn);
+                });
+            } else if (etape.next) {
+                const btnNext = document.createElement('button');
+                btnNext.type = "button";
+                btnNext.className = "btn-appli next";
+                btnNext.textContent = "Next →";
+                btnNext.addEventListener('click', () => afficherEtape(etape.next));
+                appliActions.appendChild(btnNext);
+            }
+        }
+
+        function afficherDialogueMarchand(joueurLabel) {
+            appliTexte.innerHTML = `
+                <p><strong>Marchand (${joueurLabel}) :</strong></p>
+                <p>"J'ai un service à te demander avant de partir. Que fais-tu ?"</p>
+            `;
+            appliActions.innerHTML = "";
+
+            const choixMarchand = [
+                "Accepter l'offre",
+                "Négocier le prix"
+            ];
+
+            choixMarchand.forEach(labelChoix => {
+                const btn = document.createElement('button');
+                btn.type = "button";
+                btn.className = "btn-appli";
+                btn.textContent = labelChoix;
+                btn.addEventListener('click', () => afficherGainOrMarchand(joueurLabel));
+                appliActions.appendChild(btn);
+            });
+        }
+
+        function afficherGainOrMarchand(joueurLabel) {
+            marchandDejaParle = true;
+
+            appliTexte.innerHTML = `
+                <div class="gain-or">
+                    ${joueurLabel} gagne deux pièces d'or !
+                </div>
+            `;
+            appliActions.innerHTML = "";
+
+            const btnOk = document.createElement('button');
+            btnOk.type = "button";
+            btnOk.className = "btn-appli next";
+            btnOk.textContent = "OK";
+            btnOk.addEventListener('click', () => afficherSceneFinale());
+            appliActions.appendChild(btnOk);
+        }
+
+        function afficherFinExplorer() {
+            appliTexte.innerHTML = `
+                <p>donne les indications pour la prochaine tuile. fin du proto</p>
+            `;
+            appliActions.innerHTML = "";
+        }
+
+        function afficherSceneFinale(selection = null) {
+            appliTexte.innerHTML = "";
+            appliActions.innerHTML = "";
+
+            const liste = document.createElement('div');
+            liste.className = "entites-liste";
+
+            // Carte Marchand
+            const carteMarchand = document.createElement('div');
+            carteMarchand.className = "entite-carte" + (marchandDejaParle ? " deja-parle" : "");
+            carteMarchand.textContent = "marchand";
+            carteMarchand.addEventListener('click', () => {
+                if (marchandDejaParle) {
+                    afficherSceneFinale({ type: "marchand_deja_parle" });
+                } else {
+                    afficherSceneFinale({ type: "marchand" });
+                }
+            });
+            liste.appendChild(carteMarchand);
+
+            // Cartes des 2 Ennemis
+            ennemisEtat.forEach(ennemi => {
+                const carteEnnemi = document.createElement('div');
+                carteEnnemi.className = "entite-carte" + (ennemi.mort ? " mort" : "");
+
+                const nomSpan = document.createElement('span');
+                nomSpan.textContent = ennemi.nom;
+                carteEnnemi.appendChild(nomSpan);
+
+                if (ennemi.mort) {
+                    const badge = document.createElement('span');
+                    badge.className = "badge-mort";
+                    badge.textContent = "Mort";
+                    carteEnnemi.appendChild(badge);
+                }
+
+                carteEnnemi.addEventListener('click', () => {
+                    ennemi.mort = !ennemi.mort;
+                    afficherSceneFinale(selection);
+                });
+
+                liste.appendChild(carteEnnemi);
+            });
+
+            appliTexte.appendChild(liste);
+
+            if (selection && selection.type === "marchand_deja_parle") {
+                const panel = document.createElement('div');
+                panel.className = "panel-interaction";
+                panel.textContent = "Tu as déjà parlé avec le marchand.";
+                appliTexte.appendChild(panel);
+            }
+
+            if (selection && selection.type === "marchand") {
+                const panel = document.createElement('div');
+                panel.className = "panel-interaction";
+
+                const question = document.createElement('div');
+                question.style.fontSize = "0.85rem";
+                question.style.fontWeight = "bold";
+                question.textContent = "Quel joueur interagit ?";
+                panel.appendChild(question);
+
+                const grilleCouleurs = document.createElement('div');
+                grilleCouleurs.className = "couleurs-grid";
+
+                joueursCouleurs.forEach(j => {
+                    const btnCouleur = document.createElement('button');
+                    btnCouleur.type = "button";
+                    btnCouleur.className = `btn-couleur ${j.classe}`;
+                    btnCouleur.textContent = j.label;
+                    btnCouleur.addEventListener('click', () => {
+                        afficherDialogueMarchand(j.label);
+                    });
+                    grilleCouleurs.appendChild(btnCouleur);
+                });
+
+                panel.appendChild(grilleCouleurs);
+                appliTexte.appendChild(panel);
+            }
+
+            const btnExplorer = document.createElement('button');
+            btnExplorer.type = "button";
+            btnExplorer.className = "btn-appli explorer";
+            btnExplorer.textContent = "Explorer";
+            btnExplorer.addEventListener('click', () => afficherFinExplorer());
+            appliActions.appendChild(btnExplorer);
+        }
+
+        afficherEtape("debut");
+    </script>
+</body>
+</html>
